@@ -526,13 +526,15 @@
                                 高频关键词Top15
                             </div>
                             <div class="card-body">
-                                {% for keyword in topic_analysis.high_freq_keywords|default([])[:15] %}
+                                {% for keyword in topic_analysis.high_freq_keywords|default([]) %}
+                                    {% if loop.index <= 15 %}
                                     <span class="keyword-tag keyword-neutral">
                                         {{ keyword }}
                                         <span class="text-muted">
                                             ({{ topic_analysis.high_freq_counts[loop.index0]|default(0) }})
                                         </span>
                                     </span>
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </div>
@@ -598,13 +600,15 @@
                                 偏正面关键词
                             </div>
                             <div class="card-body">
-                                {% for kw in topic_analysis.positive_keywords|default([])[:10] %}
+                                {% for kw in topic_analysis.positive_keywords|default([]) %}
+                                    {% if loop.index <= 10 %}
                                     <span class="keyword-tag keyword-positive">
                                         {{ kw.word }}
                                         <span class="text-success">
                                             ({{ (kw.positive_ratio|default(0) * 100)|round(0) }}%)
                                         </span>
                                     </span>
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </div>
@@ -616,13 +620,15 @@
                                 偏负面关键词
                             </div>
                             <div class="card-body">
-                                {% for kw in topic_analysis.negative_keywords|default([])[:10] %}
+                                {% for kw in topic_analysis.negative_keywords|default([]) %}
+                                    {% if loop.index <= 10 %}
                                     <span class="keyword-tag keyword-negative">
                                         {{ kw.word }}
                                         <span class="text-danger">
                                             ({{ (kw.negative_ratio|default(0) * 100)|round(0) }}%)
                                         </span>
                                     </span>
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </div>
@@ -634,13 +640,15 @@
                                 中性关键词
                             </div>
                             <div class="card-body">
-                                {% for kw in topic_analysis.neutral_keywords|default([])[:10] %}
+                                {% for kw in topic_analysis.neutral_keywords|default([]) %}
+                                    {% if loop.index <= 10 %}
                                     <span class="keyword-tag keyword-neutral">
                                         {{ kw.word }}
                                         <span class="text-muted">
                                             ({{ kw.total_count|default(0) }}次)
                                         </span>
                                     </span>
+                                    {% endif %}
                                 {% endfor %}
                             </div>
                         </div>
@@ -715,8 +723,10 @@
                         </div>
                         <div class="mt-4">
                             <h6 class="text-muted mb-2">核心关键词</h6>
-                            {% for keyword in profile.keywords|default([])[:10] %}
+                            {% for keyword in profile.keywords|default([]) %}
+                                {% if loop.index <= 10 %}
                                 <span class="keyword-tag keyword-neutral">{{ keyword }}</span>
+                                {% endif %}
                             {% endfor %}
                         </div>
                     </div>
@@ -760,8 +770,10 @@
                                             {% endif %}
                                         </div>
                                         <div>
-                                            {% for keyword in rec.keywords|default([])[:5] %}
+                                            {% for keyword in rec.keywords|default([]) %}
+                                                {% if loop.index <= 5 %}
                                                 <span class="badge bg-light text-dark me-1">{{ keyword }}</span>
+                                                {% endif %}
                                             {% endfor %}
                                         </div>
                                     </div>
@@ -809,8 +821,10 @@
                                             {% endif %}
                                         </div>
                                         <div>
-                                            {% for keyword in rec.keywords|default([])[:5] %}
+                                            {% for keyword in rec.keywords|default([]) %}
+                                                {% if loop.index <= 5 %}
                                                 <span class="badge bg-light text-dark me-1">{{ keyword }}</span>
+                                                {% endif %}
                                             {% endfor %}
                                         </div>
                                     </div>

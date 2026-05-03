@@ -1,5 +1,6 @@
 import os
 import uuid
+import numpy as np
 from flask import Flask, render_template, request, redirect, url_for, jsonify, session
 from werkzeug.utils import secure_filename
 import pandas as pd
@@ -14,6 +15,7 @@ from music_recommender import SimpleRecommender
 app = Flask(__name__)
 app.secret_key = 'ncm_sentiment_analysis_secret_key_2024'
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
+app.config['RESULTS_FOLDER'] = 'results'
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 app.config['STATIC_FOLDER'] = 'static'
 
@@ -26,6 +28,54 @@ def get_session_id():
     if 'session_id' not in session:
         session['session_id'] = str(uuid.uuid4())
     return session['session_id']
+
+def convert_numpy_types(obj):
+    if isinstance(obj, dict):
+        return {k: convert_numpy_types(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_numpy_types(v) for v in obj]
+    elif isinstance(obj, np.integer):
+        return int(obj)
+    elif isinstance(obj, np.floating):
+        return float(obj)
+    elif isinstance(obj, np.ndarray):
+        return obj.tolist()
+    elif isinstance(obj, np.bool_):
+        return bool(obj)
+    elif pd.isna(obj):
+        return None
+    else:
+        return obj
+
+def save_results_to_file(session_id, results):
+    results_folder = app.config['RESULTS_FOLDER']
+    if not os.path.exists(results_folder):
+        os.makedirs(results_folder)
+    
+    results_file = os.path.join(results_folder, f'{session_id}.json')
+    results_to_save = convert_numpy_types(results)
+    
+    with open(results_file, 'w', encoding='utf-8') as f:
+        json.dump(results_to_save, f, ensure_ascii=False, indent=2)
+    
+    session['has_results'] = True
+    session['results_session_id'] = session_id
+
+def load_results_from_file():
+    if 'results_session_id' not in session:
+        return None
+    
+    session_id = session['results_session_id']
+    results_file = os.path.join(app.config['RESULTS_FOLDER'], f'{session_id}.json')
+    
+    if not os.path.exists(results_file):
+        return None
+    
+    try:
+        with open(results_file, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except:
+        return None
 
 class AnalysisPipeline:
     def __init__(self):
@@ -216,7 +266,7 @@ def upload_file():
             for key in results['plots']:
                 results['plots'][key] = results['plots'][key].replace('\\', '/')
             
-            session['results'] = {
+            results_to_save = {
                 'basic_stats': results['basic_stats'],
                 'sentiment_distribution': results['sentiment_distribution'],
                 'avg_sentiment_score': results['avg_sentiment_score'],
@@ -226,6 +276,8 @@ def upload_file():
                 'recommendations': results['recommendations'],
                 'plots': results['plots']
             }
+            
+            save_results_to_file(session_id, results_to_save)
             
             return jsonify({
                 'success': True,
@@ -241,10 +293,9 @@ def upload_file():
 
 @app.route('/results')
 def results():
-    if 'results' not in session:
+    results = load_results_from_file()
+    if results is None:
         return redirect(url_for('index'))
-    
-    results = session['results']
     
     return render_template('results.html', 
                           basic_stats=results.get('basic_stats', {}),
@@ -297,7 +348,7 @@ def demo():
             for key in results['plots']:
                 results['plots'][key] = results['plots'][key].replace('\\', '/')
             
-            session['results'] = {
+            results_to_save = {
                 'basic_stats': results['basic_stats'],
                 'sentiment_distribution': results['sentiment_distribution'],
                 'avg_sentiment_score': results['avg_sentiment_score'],
@@ -307,6 +358,8 @@ def demo():
                 'recommendations': results['recommendations'],
                 'plots': results['plots']
             }
+            
+            save_results_to_file(session_id, results_to_save)
             
             return redirect(url_for('results'))
             
@@ -320,7 +373,9 @@ def demo():
 if __name__ == '__main__':
     if not os.path.exists(app.config['UPLOAD_FOLDER']):
         os.makedirs(app.config['UPLOAD_FOLDER'])
+    if not os.path.exists(app.config['RESULTS_FOLDER']):
+        os.makedirs(app.config['RESULTS_FOLDER'])
     if not os.path.exists(app.config['STATIC_FOLDER']):
         os.makedirs(app.config['STATIC_FOLDER'])
     
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=False, host='0.0.0.0', port=5000)

@@ -41,34 +41,113 @@ class DataLoader:
             raise ValueError(f"不支持的文件格式: {file_path}")
     
     def _load_csv(self, file_path):
+        comments = self._parse_comments_file(file_path)
+        
+        if comments:
+            df = pd.DataFrame(comments)
+            return self._standardize_dataframe(df)
+        
         try:
-            df = pd.read_csv(file_path, encoding='utf-8')
+            df = pd.read_csv(file_path, encoding='utf-8-sig')
+            if 'content' not in df.columns and len(df.columns) == 1:
+                first_col_name = df.columns[0]
+                new_rows = [{0: first_col_name}]
+                new_rows.extend(df.to_dict('records'))
+                df = pd.DataFrame(new_rows)
+                df['content'] = df.iloc[:, 0].astype(str)
+            elif 'content' not in df.columns and len(df.columns) >= 1:
+                df['content'] = df.iloc[:, 0].astype(str)
         except:
             try:
                 df = pd.read_csv(file_path, encoding='gbk')
+                if 'content' not in df.columns and len(df.columns) >= 1:
+                    df['content'] = df.iloc[:, 0].astype(str)
             except:
+                raise ValueError("无法解析CSV文件")
+        
+        return self._standardize_dataframe(df)
+    
+    def _parse_comments_file(self, file_path):
+        comments = []
+        current_comment = []
+        in_quotes = False
+        quote_char = None
+        
+        try:
+            with open(file_path, 'r', encoding='utf-8-sig') as f:
+                content = f.read()
+        except:
+            try:
                 with open(file_path, 'r', encoding='utf-8') as f:
-                    lines = f.readlines()
-                comments = []
-                for line in lines:
-                    line = line.strip()
-                    if line and len(line) > 1:
+                    content = f.read()
+            except:
+                try:
+                    with open(file_path, 'r', encoding='gbk') as f:
+                        content = f.read()
+                except:
+                    return None
+        
+        if content.startswith('\ufeff'):
+            content = content[1:]
+        
+        i = 0
+        n = len(content)
+        
+        while i < n:
+            char = content[i]
+            
+            if char in '"\'' and (i == 0 or content[i-1] != '\\'):
+                if not in_quotes:
+                    in_quotes = True
+                    quote_char = char
+                elif char == quote_char:
+                    next_char = content[i+1] if i+1 < n else None
+                    if next_char == char:
+                        current_comment.append(char)
+                        i += 2
+                        continue
+                    else:
+                        in_quotes = False
+                        quote_char = None
+            
+            if char == '\n' and not in_quotes:
+                comment = ''.join(current_comment).strip()
+                if comment:
+                    if (comment.startswith('"') and comment.endswith('"')) or \
+                       (comment.startswith("'") and comment.endswith("'")):
+                        comment = comment[1:-1]
+                    comment = comment.replace('""', '"').replace("''", "'")
+                    if comment and len(comment) > 1:
                         comments.append({
-                            'content': line,
+                            'content': comment,
                             'userId': None,
                             'nickname': None,
                             'likedCount': 0,
                             'time': None
                         })
-                return pd.DataFrame(comments)
-        
-        if 'content' not in df.columns:
-            if len(df.columns) >= 1:
-                df['content'] = df.iloc[:, 0].astype(str)
+                current_comment = []
             else:
-                raise ValueError("CSV文件中未找到评论内容列")
+                current_comment.append(char)
+            
+            i += 1
         
-        return self._standardize_dataframe(df)
+        if current_comment:
+            comment = ''.join(current_comment).strip()
+            if comment:
+                if (comment.startswith('"') and comment.endswith('"')) or \
+                   (comment.startswith("'") and comment.endswith("'")):
+                    comment = comment[1:-1]
+                comment = comment.replace('""', '"').replace("''", "'")
+                if comment and len(comment) > 1:
+                    comments.append({
+                        'content': comment,
+                        'userId': None,
+                        'nickname': None,
+                        'likedCount': 0,
+                        'time': None
+                    })
+        
+        return comments
     
     def _load_excel(self, file_path):
         df = pd.read_excel(file_path)
